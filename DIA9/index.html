@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>阿奇線上教學工作室 - 小紅帽課文重組</title>
+    <style>
+        body { 
+            font-family: "Microsoft JhengHei", Arial, sans-serif; 
+            text-align: center; 
+            background-color: #f7d794;
+            /* 使用您提供的精緻背景圖 */
+            background-image: url('images/red_riding_hood_bg.png'); 
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-attachment: fixed;
+            padding: 20px;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .studio-name { 
+            font-size: 1.4rem; color: #34495e; font-weight: bold; margin-bottom: 20px; 
+            background-color: rgba(255,255,255,0.8); display: inline-block;
+            padding: 5px 15px; border-radius: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .container { 
+            max-width: 700px; margin: auto; background: rgba(255, 255, 255, 0.95); 
+            padding: 30px; border-radius: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 4px solid #fff; 
+        }
+        
+        #answer-area { 
+            min-height: 80px; border-bottom: 3px dashed #e67e22; margin-bottom: 30px; 
+            padding: 15px; font-size: 32px; font-weight: bold; color: #d35400; 
+            display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px;
+        }
+        
+        #word-pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
+        
+        .word-btn { 
+            padding: 12px 25px; font-size: 24px; cursor: pointer; background-color: #fff; 
+            border: 3px solid #f1c40f; border-radius: 12px; font-weight: bold; transition: 0.2s;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+        /* 標點符號按鈕樣式 */
+        .word-btn.punc { border-color: #3498db; color: #3498db; }
+        
+        .word-btn:hover { background-color: #f1c40f; color: white; transform: translateY(-3px); }
+        .word-btn:disabled { background-color: #f5f5f5; border-color: #ddd; color: #ccc; cursor: not-allowed; }
+
+        .controls { display: flex; justify-content: center; gap: 15px; }
+        .controls button { padding: 15px 30px; font-size: 20px; cursor: pointer; border: none; border-radius: 12px; font-weight: bold; box-shadow: 0 4px rgba(0,0,0,0.1); }
+        .btn-undo { background-color: #e67e22; color: white; }
+        .btn-check { background-color: #2ecc71; color: white; }
+        .btn-next { background-color: #e74c3c; color: white; animation: pulse 1.5s infinite; }
+        
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        #message { margin-top: 25px; font-weight: bold; font-size: 28px; min-height: 40px; }
+    </style>
+</head>
+<body>
+
+    <div class="studio-name">阿奇線上教學工作室 | Akey Online Teaching Studio</div>
+    
+    <div class="container" id="main-container">
+        <h2 id="title">Sentence Scramble</h2>
+        <div id="progress" style="font-weight:bold; color:#7f8c8d; margin-bottom: 10px;">Question 1 of 8</div>
+        <p style="color: #555;">幫小紅帽把句子重組起來，別忘了標點符號喔！</p>
+        
+        <div id="answer-area"></div>
+        <div id="word-pool"></div>
+
+        <div class="controls">
+            <button class="btn-undo" onclick="undo()">Undo (回一步)</button>
+            <button class="btn-check" onclick="checkAnswer()">Check (檢查答案)</button>
+            <button id="next-btn" class="btn-next" style="display:none;" onclick="nextSentence()">Next (下一題)</button>
+        </div>
+        <div id="message"></div>
+    </div>
+
+    <script>
+        // 完整的課文內容
+        const originalSentences = [
+            "Who is it?",
+            "It's me, Grandma.",
+            "Come in!",
+            "Grandma, are you OK?",
+            "Yes, I am.",
+            "But... but... your head is big.",
+            "Your mouth is big.",
+            "Your ears are big."
+        ];
+
+        let currentIndex = 0;
+        let selectedWords = [];
+        let shuffledItems = [];
+
+        // 語音朗讀功能
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = 0.85;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function initGame() {
+            document.getElementById('message').innerText = "";
+            document.getElementById('next-btn').style.display = "none";
+            document.getElementById('progress').innerText = `Question ${currentIndex + 1} of ${originalSentences.length}`;
+            selectedWords = [];
+            
+            let raw = originalSentences[currentIndex];
+            
+            // 將單字與標點符號拆開成獨立按鈕
+            let items = raw.match(/(\w+'\w+|\w+|[?!.,]+)/g);
+            
+            shuffledItems = [...items].sort(() => Math.random() - 0.5);
+            render();
+        }
+
+        function render() {
+            const pool = document.getElementById('word-pool');
+            const answerArea = document.getElementById('answer-area');
+            answerArea.innerHTML = "";
+            pool.innerHTML = "";
+
+            selectedWords.forEach(w => {
+                let span = document.createElement('span');
+                span.innerText = w;
+                answerArea.appendChild(span);
+            });
+
+            let tempSelected = [...selectedWords];
+            shuffledItems.forEach((item, index) => {
+                let btn = document.createElement('button');
+                btn.innerText = item;
+                btn.className = 'word-btn';
+                if(/[?!.,]/.test(item)) btn.classList.add('punc');
+
+                let matchIndex = tempSelected.indexOf(item);
+                if (matchIndex !== -1) {
+                    btn.disabled = true;
+                    tempSelected.splice(matchIndex, 1);
+                }
+
+                btn.onclick = () => {
+                    // 點選按鈕時即時發音
+                    if(item === "?") speak("Question mark");
+                    else if(item === ".") speak("Period");
+                    else if(item === "!") speak("Exclamation mark");
+                    else if(item === ",") speak("Comma");
+                    else if(item === "...") speak("Dot dot dot");
+                    else speak(item);
+                    
+                    selectedWords.push(item);
+                    render();
+                };
+                pool.appendChild(btn);
+            });
+        }
+
+        function undo() {
+            selectedWords.pop();
+            render();
+            document.getElementById('message').innerText = "";
+        }
+
+        function checkAnswer() {
+            // 處理空格邏輯，讓比對更精準
+            const userString = selectedWords.join(" ").replace(/\s+([?!.,]+)/g, '$1'); 
+            const correctString = originalSentences[currentIndex];
+            
+            if (userString === correctString) {
+                // 答對後朗讀完整句子
+                speak(correctString);
+                document.getElementById('message').innerHTML = "🌟 YOU DID IT! 你好棒！";
+                document.getElementById('message').style.color = "#27ae60";
+                document.getElementById('next-btn').style.display = "inline-block";
+            } else {
+                document.getElementById('message').innerHTML = "❌ Try again! 再試一次喔！";
+                document.getElementById('message').style.color = "#e74c3c";
+            }
+        }
+
+        function nextSentence() {
+            currentIndex++;
+            if (currentIndex < originalSentences.length) {
+                initGame();
+            } else {
+                document.getElementById('main-container').innerHTML = `
+                    <h2 style="color: #27ae60; font-size: 36px;">🎉 大功告成！ 🎉</h2>
+                    <p style="font-size: 20px;">你已經完成今天的所有練習了！</p>
+                    <button class="btn-next" onclick="location.reload()" style="font-size: 20px;">再玩一次</button>
+                `;
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
